@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Today — Task List</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  /* ============ Design tokens ============ */
+  :root {
+    --bg: #EEF1F7;
+    --card: #FFFFFF;
+    --ink: #2E2F42;
+    --muted: #9AA0B4;
+    --border: #E7EAF2;
+    --accent: #FF7A59;
+    --accent-soft: #FFE8E1;
+    --success: #4ECDC4;
+    --radius-lg: 24px;
+    --radius-md: 14px;
+    --shadow: 0 20px 60px -18px rgba(46, 47, 66, 0.18);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    color: var(--ink);
+    background-color: var(--bg);
+    /* subtle dot-grid texture for the backdrop */
+    background-image: radial-gradient(circle, rgba(46, 47, 66, 0.07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  /* ============ Card ============ */
+  .app-card {
+    width: 100%;
+    max-width: 460px;
+    background: var(--card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    padding: 32px;
+  }
+
+  /* ============ Header ============ */
+  .app-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .eyebrow {
+    margin: 0 0 4px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .title {
+    margin: 0 0 4px;
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 2rem;
+    line-height: 1.1;
+  }
+
+  .date {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  /* Progress ring */
+  .progress-ring {
+    position: relative;
+    width: 60px;
+    height: 60px;
+    flex-shrink: 0;
+  }
+
+  .progress-ring svg { transform: rotate(-90deg); }
+
+  .ring-bg, .ring-fill {
+    fill: none;
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+
+  .ring-bg { stroke: var(--border); }
+
+  .ring-fill {
+    stroke: var(--success);
+    transition: stroke-dashoffset 0.5s ease;
+  }
+
+  .ring-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  /* ============ Add form ============ */
+  .add-form {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .add-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 16px;
+    font-size: 1rem;
+    font-family: inherit;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1.5px solid transparent;
+    border-radius: var(--radius-md);
+    outline: none;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .add-form input::placeholder { color: var(--muted); }
+
+  .add-form input:focus {
+    border-color: var(--accent);
+    background: var(--card);
+  }
+
+  .add-btn {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .add-btn:hover { transform: scale(1.06); box-shadow: 0 8px 18px -6px rgba(255, 122, 89, 0.55); }
+  .add-btn:active { transform: scale(0.96); }
+
+  /* ============ Filters ============ */
+  .filters {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--bg);
+    border-radius: var(--radius-md);
+    margin-bottom: 18px;
+  }
+
+  .filter-btn {
+    flex: 1;
+    padding: 8px 0;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+    background: transparent;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .filter-btn.active {
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: 0 1px 4px rgba(46, 47, 66, 0.08);
+  }
+
+  /* ============ Task list ============ */
+  .task-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .task-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 2px;
+    border-bottom: 1px solid var(--border);
+    max-height: 200px;
+    overflow: hidden;
+    transition: opacity 0.25s ease, transform 0.25s ease, max-height 0.25s ease,
+                padding 0.25s ease, margin 0.25s ease, border-color 0.25s ease;
+  }
+
+  .task-item:last-child { border-bottom: none; }
+
+  /* Entrance animation, applied only to a freshly-added task */
+  .task-item-enter { animation: taskIn 0.3s ease; }
+
+  @keyframes taskIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Exit animation, applied just before a task is removed from the array */
+  .task-item.removing {
+    opacity: 0;
+    transform: translateX(18px) scale(0.97);
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin: 0;
+    border-bottom-color: transparent;
+  }
+
+  /* Checkbox */
+  .checkbox {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    border: 2px solid var(--border);
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+
+  .check-icon {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 20;
+    stroke-dashoffset: 20;
+    transition: stroke-dashoffset 0.25s ease 0.05s;
+  }
+
+  .task-item.completed .checkbox {
+    background: var(--success);
+    border-color: var(--success);
+  }
+
+  .task-item.completed .check-icon { stroke-dashoffset: 0; }
+
+  /* Task text + animated strike-through */
+  .task-text {
+    position: relative;
+    flex: 1;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    cursor: pointer;
+    color: var(--ink);
+    transition: color 0.25s ease;
+    word-break: break-word;
+  }
+
+  .task-text::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    height: 1px;
+    width: 0%;
+    background: var(--muted);
+    transition: width 0.3s ease;
+  }
+
+  .task-item.completed .task-text { color: var(--muted); }
+  .task-item.completed .task-text::after { width: 100%; }
+
+  /* Delete button */
+  .delete-btn {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    opacity: 0.55;
+    cursor: pointer;
+    transition: opacity 0.2s ease, background 0.2s ease, color 0.2s ease;
+  }
+
+  .delete-btn svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+
+  .delete-btn:hover {
+    opacity: 1;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  /* ============ Empty state ============ */
+  .empty-state {
+    display: none;
+    text-align: center;
+    padding: 28px 8px;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  /* ============ Footer ============ */
+  .app-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .clear-btn {
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 0.2s ease;
+  }
+
+  .clear-btn:hover { color: var(--accent); }
+
+  /* ============ Accessibility & motion ============ */
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
+  /* ============ Responsive tweaks ============ */
+  @media (max-width: 420px) {
+    .app-card { padding: 22px; border-radius: 18px; }
+    .title { font-size: 1.6rem; }
+    .progress-ring { width: 50px; height: 50px; }
+  }
+</style>
+</head>
+<body>
+
+  <main class="app-card">
+    <header class="app-header">
+      <div>
+        <p class="eyebrow" id="greeting">Hello</p>
+        <h1 class="title">Today</h1>
+        <p class="date" id="date"></p>
+      </div>
+
+      <div class="progress-ring" aria-hidden="true">
+        <svg viewBox="0 0 60 60" width="60" height="60">
+          <circle class="ring-bg" cx="30" cy="30" r="25"></circle>
+          <circle class="ring-fill" id="ringFill" cx="30" cy="30" r="25"></circle>
+        </svg>
+        <span class="ring-label" id="ringLabel">0%</span>
+      </div>
+    </header>
+
+    <form class="add-form" id="addForm">
+      <input
+        type="text"
+        id="taskInput"
+        placeholder="What needs to get done?"
+        autocomplete="off"
+        maxlength="200"
+        aria-label="New task"
+      >
+      <button type="submit" class="add-btn" aria-label="Add task">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+    </form>
+
+    <div class="filters" role="tablist" aria-label="Filter tasks">
+      <button class="filter-btn active" data-filter="all" role="tab" aria-selected="true">All</button>
+      <button class="filter-btn" data-filter="active" role="tab" aria-selected="false">Active</button>
+      <button class="filter-btn" data-filter="completed" role="tab" aria-selected="false">Completed</button>
+    </div>
+
+    <ul class="task-list" id="taskList"></ul>
+
+    <p class="empty-state" id="emptyState"></p>
+
+    <footer class="app-footer">
+      <span id="itemsLeft">0 items left</span>
+      <button class="clear-btn" id="clearCompleted">Clear completed</button>
+    </footer>
+  </main>
+
+  <script>
+    /* ===================================================================
+       STATE
+       =================================================================== */
+
+    // The key under which the task array is stored in localStorage.
+    const STORAGE_KEY = 'todo-app-tasks';
+
+    // Load any previously-saved tasks when the page first runs.
+    // localStorage only stores strings, so saved data is JSON-encoded
+    // and must be parsed back into an array. If nothing has been saved
+    // yet (first visit), fall back to an empty array.
+    let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+
+    // Tracks which filter tab is currently selected: 'all' | 'active' | 'completed'
+    let currentFilter = 'all';
+
+    // Holds the id of a task that was just added, so render() can give
+    // *only* that item the "slide/fade in" entrance animation.
+    let justAddedId = null;
+
+    /* ===================================================================
+       DOM REFERENCES
+       =================================================================== */
+
+    const addForm = document.getElementById('addForm');
+    const taskInput = document.getElementById('taskInput');
+    const taskList = document.getElementById('taskList');
+    const emptyState = document.getElementById('emptyState');
+    const itemsLeftEl = document.getElementById('itemsLeft');
+    const clearBtn = document.getElementById('clearCompleted');
+    const filterButtons = document.querySelectorAll('.filter-btn');
+    const ringFill = document.getElementById('ringFill');
+    const ringLabel = document.getElementById('ringLabel');
+    const greetingEl = document.getElementById('greeting');
+    const dateEl = document.getElementById('date');
+
+    // Pre-calculate the progress ring's circumference so we can animate
+    // stroke-dashoffset to represent "percent complete".
+    const ringRadius = ringFill.r.baseVal.value;
+    const ringCircumference = 2 * Math.PI * ringRadius;
+    ringFill.style.strokeDasharray = ringCircumference;
+
+    /* ===================================================================
+       PERSISTENCE (localStorage)
+       =================================================================== */
+
+    // Saves the current `tasks` array to localStorage as a JSON string.
+    // Called after every change (add, delete, toggle, clear) so the
+    // browser always has the latest state, ready to be restored on
+    // the next page load/refresh.
+    function saveTasks() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    /* ===================================================================
+       RENDERING
+       =================================================================== */
+
+    // Escapes user-entered text before inserting it as HTML, to avoid
+    // any markup in a task accidentally being rendered.
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // Builds the <li> element for a single task, including its
+    // checkbox, label text, and delete button, and wires up the
+    // click handlers for that item.
+    function createTaskElement(task) {
+      const li = document.createElement('li');
+      li.className = 'task-item';
+      li.dataset.id = task.id;
+      if (task.completed) li.classList.add('completed');
+
+      li.innerHTML = `
+        <button class="checkbox" aria-label="${task.completed ? 'Mark as active' : 'Mark as complete'}">
+          <svg class="check-icon" viewBox="0 0 24 24"><path d="M5 12l4 4 9-9"></path></svg>
+        </button>
+        <span class="task-text">${escapeHtml(task.text)}</span>
+        <button class="delete-btn" aria-label="Delete task">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      `;
+
+      // Both the checkbox and the text itself toggle completion.
+      li.querySelector('.checkbox').addEventListener('click', () => toggleTask(task.id));
+      li.querySelector('.task-text').addEventListener('click', () => toggleTask(task.id));
+      li.querySelector('.delete-btn').addEventListener('click', () => deleteTask(task.id));
+
+      return li;
+    }
+
+    // Re-draws the visible task list based on `tasks` and the active filter.
+    // This is the core of the FILTERING SYSTEM: instead of storing three
+    // separate lists, we keep one array of tasks and simply decide, at
+    // render time, which of them match the current filter.
+    function render() {
+      taskList.innerHTML = '';
+
+      const visibleTasks = tasks.filter((task) => {
+        if (currentFilter === 'active') return !task.completed;     // hide completed
+        if (currentFilter === 'completed') return task.completed;   // hide active
+        return true;                                                 // 'all' -> show everything
+      });
+
+      visibleTasks.forEach((task) => {
+        const li = createTaskElement(task);
+        // Only the task that was just added gets the entrance animation.
+        if (task.id === justAddedId) li.classList.add('task-item-enter');
+        taskList.appendChild(li);
+      });
+      justAddedId = null;
+
+      updateEmptyState(visibleTasks.length);
+      updateFooter();
+      updateProgressRing();
+    }
+
+    // Shows a context-aware message when there's nothing to display.
+    function updateEmptyState(visibleCount) {
+      if (visibleCount > 0) {
+        emptyState.style.display = 'none';
+        return;
+      }
+
+      if (tasks.length === 0) {
+        emptyState.textContent = 'Nothing here yet — add your first task above.';
+      } else if (currentFilter === 'active') {
+        emptyState.textContent = 'Nothing active — nice work!';
+      } else if (currentFilter === 'completed') {
+        emptyState.textContent = 'No completed tasks yet.';
+      }
+      emptyState.style.display = 'block';
+    }
+
+    // Updates the "X items left" counter and shows/hides "Clear completed".
+    function updateFooter() {
+      const remaining = tasks.filter((t) => !t.completed).length;
+      itemsLeftEl.textContent = `${remaining} ${remaining === 1 ? 'item' : 'items'} left`;
+      clearBtn.style.visibility = tasks.some((t) => t.completed) ? 'visible' : 'hidden';
+    }
+
+    // Updates the small progress ring + percentage label in the header.
+    function updateProgressRing() {
+      const total = tasks.length;
+      const done = tasks.filter((t) => t.completed).length;
+      const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+
+      const offset = ringCircumference - (ringCircumference * percent) / 100;
+      ringFill.style.strokeDashoffset = offset;
+      ringLabel.textContent = `${percent}%`;
+    }
+
+    /* ===================================================================
+       TASK ACTIONS
+       =================================================================== */
+
+    // Adds a new task to the array, persists it, and re-renders.
+    function addTask(text) {
+      const newTask = {
+        id: crypto.randomUUID(),
+        text,
+        completed: false,
+      };
+
+      tasks.push(newTask);
+      saveTasks();
+      justAddedId = newTask.id;
+      render();
+    }
+
+    // Flips a task's completed state. The matching <li> is updated
+    // directly (rather than re-rendering everything) so the checkbox
+    // fill and strike-through can animate smoothly. If the task no
+    // longer belongs in the current filter (e.g. it was just completed
+    // while viewing "Active"), it's faded out after a brief pause.
+    function toggleTask(id) {
+      const task = tasks.find((t) => t.id === id);
+      if (!task) return;
+
+      task.completed = !task.completed;
+      saveTasks();
+
+      const li = taskList.querySelector(`[data-id="${id}"]`);
+      if (li) li.classList.toggle('completed', task.completed);
+
+      updateFooter();
+      updateProgressRing();
+
+      const stillVisible =
+        currentFilter === 'all' ||
+        (currentFilter === 'active' && !task.completed) ||
+        (currentFilter === 'completed' && task.completed);
+
+      if (!stillVisible && li) {
+        setTimeout(() => {
+          li.classList.add('removing');
+          setTimeout(render, 250); // wait for the exit transition to finish
+        }, 200); // small delay so the checkbox animation is visible first
+      }
+    }
+
+    // Plays the exit animation on a task, then removes it from the
+    // array, persists the change, and re-renders.
+    function deleteTask(id) {
+      const li = taskList.querySelector(`[data-id="${id}"]`);
+      if (li) li.classList.add('removing');
+
+      setTimeout(() => {
+        tasks = tasks.filter((t) => t.id !== id);
+        saveTasks();
+        render();
+      }, 250);
+    }
+
+    /* ===================================================================
+       EVENT LISTENERS
+       =================================================================== */
+
+    // Submitting the form (Add button click OR pressing Enter inside
+    // the input) adds a new task.
+    addForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = taskInput.value.trim();
+      if (!text) return;
+
+      addTask(text);
+      taskInput.value = '';
+      taskInput.focus();
+    });
+
+    // Filter tab clicks: update which tab looks "active" and switch
+    // `currentFilter`, then re-render to apply it immediately.
+    filterButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        filterButtons.forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
+        btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
+
+        currentFilter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    // Removes all completed tasks at once.
+    clearBtn.addEventListener('click', () => {
+      tasks = tasks.filter((t) => !t.completed);
+      saveTasks();
+      render();
+    });
+
+    /* ===================================================================
+       INIT
+       =================================================================== */
+
+    // Friendly time-of-day greeting + today's date in the header.
+    function getGreeting() {
+      const hour = new Date().getHours();
+      if (hour < 12) return 'Good morning';
+      if (hour < 18) return 'Good afternoon';
+      return 'Good evening';
+    }
+
+    greetingEl.textContent = getGreeting();
+    dateEl.textContent = new Date().toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+    });
+
+    // First paint: draws whatever was restored from localStorage.
+    render();
+  </script>
+
+</body>
+</html>
